@@ -9,9 +9,14 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
 
@@ -22,6 +27,9 @@ jobs:
 
       - name: Install Trunk
         run: cargo install trunk
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v4
 
       - name: Build
         run: trunk build --release
@@ -34,9 +42,11 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
       - name: Deploy
         id: deployment
