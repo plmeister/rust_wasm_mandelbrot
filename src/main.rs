@@ -150,13 +150,9 @@ fn App() -> impl IntoView {
             .unwrap();
 
         let quality = render_quality.get_untracked();
-        let (width, height, max_iter) = match quality {
-            RenderQuality::Preview => (
-                canvas.width() as usize / 4,
-                canvas.height() as usize / 4,
-                80,
-            ),
-            RenderQuality::Full => (canvas.width() as usize, canvas.height() as usize, 500),
+        let (width, height) = match quality {
+            RenderQuality::Preview => (canvas.width() as usize / 4, canvas.height() as usize / 4),
+            RenderQuality::Full => (canvas.width() as usize, canvas.height() as usize),
         };
 
         let config = RenderConfig {
@@ -177,9 +173,6 @@ fn App() -> impl IntoView {
 
         let cam = camera.get_untracked();
         let pixels = render(&cam, &config);
-
-        let cx = cam.center_x;
-        let cy = cam.center_y;
 
         let image_data = ImageData::new_with_u8_clamped_array_and_sh(
             Clamped(&pixels),

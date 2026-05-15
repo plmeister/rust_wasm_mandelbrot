@@ -65,12 +65,6 @@ pub fn render(camera: &Camera, config: &RenderConfig) -> Vec<u8> {
 
             let idx = (y * config.width + x) * 4;
 
-            let shade = if iter == config.max_iter {
-                0
-            } else {
-                ((iter as f32 / config.max_iter as f32) * 255.0) as u8
-            };
-
             let color = config.palette.sample(iter as f32 / max_iter as f32);
             pixels[idx] = color[0];
             pixels[idx + 1] = color[1];
