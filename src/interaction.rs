@@ -33,8 +33,17 @@ impl Default for Interaction {
         }
     }
 }
-
 impl Interaction {
+    fn zoom_at(cam: &mut Camera, x: f64, y: f64, zoom: f64, width: usize, height: usize) {
+        let [before_x, before_y] = cam.screen_to_world(width, height, x as i32, y as i32);
+        let mut temp = *cam;
+        temp.scale = cam.scale * zoom;
+
+        let [after_x, after_y] = temp.screen_to_world(width, height, x as i32, y as i32);
+        cam.center_x += before_x - after_x;
+        cam.center_y += before_y - after_y;
+    }
+
     pub fn handle(
         &mut self,
         ev: InputEvent,
@@ -70,8 +79,9 @@ impl Interaction {
                         let mut iter = self.pointers.values();
                         let p1 = iter.next().unwrap();
                         let p2 = iter.next().unwrap();
-                        let px = p1.x - p2.x;
-                        let py = p1.y - p2.y;
+
+                        let dx = p1.x - p2.x;
+                        let dy = p1.y - p2.y;
                         let dist = (dx * dx + dy * dy).sqrt();
                         let cx = (p1.x + p2.x) * 0.5;
                         let cy = (p1.y + p2.y) * 0.5;
@@ -82,7 +92,7 @@ impl Interaction {
                         }
                         let start = self.pinch_start_dist.unwrap();
                         let scale_factor = dist / start;
-                        cam.scale = start * scale_factor;
+                        cam.scale = self.pinch_start_scale * scale_factor;
                         let [before_x, before_y] = cam.screen_to_world(
                             screen_w as usize,
                             screen_h as usize,

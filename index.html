@@ -9,6 +9,11 @@
       content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0"
     />
     <style>
+      html,
+      body {
+        margin: 0;
+        overflow: hidden;
+      }
       body {
         margin: 0;
         background: #111;
@@ -16,6 +21,9 @@
         font-family: sans-serif;
       }
       canvas {
+        width: 100vw;
+        height: 100dvh;
+        display: block;
         touch-action: none;
       }
     </style>

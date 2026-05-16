@@ -15,6 +15,7 @@ wasm-bindgen-futures = "0.4"
 version = "0.3"
 features = [
   "HtmlCanvasElement",
+  "DomRect",
   "CanvasRenderingContext2d",
   "ImageData",
   "PointerEvent",

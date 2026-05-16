@@ -4,6 +4,7 @@ mod interaction;
 use fractal::Palette;
 use fractal::render;
 
+use leptos::ev::resize;
 use leptos::html;
 use leptos::prelude::*;
 use wasm_bindgen::Clamped;
@@ -49,7 +50,7 @@ fn App() -> impl IntoView {
 
     let (render_quality, set_render_quality) = signal(RenderQuality::Full);
     let (debounce_token, set_debounce_token) = signal(0u32);
-
+    let (canvas_size, set_canvas_size) = signal((800usize, 600usize));
     let schedule_render = move || {
         // 1. immediate preview render
 
@@ -69,7 +70,20 @@ fn App() -> impl IntoView {
             }
         });
     };
+    let update_size = move || {
+        let window = web_sys::window().unwrap();
 
+        let width = window.inner_width().unwrap().as_f64().unwrap() as usize;
+        let height = window.inner_height().unwrap().as_f64().unwrap() as usize;
+
+        set_canvas_size.set((width, height));
+
+        set_render_req.update(|v| *v += 1);
+    };
+    update_size();
+    window_event_listener(resize, move |_| {
+        update_size();
+    });
     let handle_input = move |ev: interaction::InputEvent| {
         let Some(canvas) = canvas_ref.get() else {
             return;
@@ -92,17 +106,22 @@ fn App() -> impl IntoView {
 
     let onwheel = move |ev: web_sys::WheelEvent| {
         ev.prevent_default();
+        let Some(canvas) = canvas_ref.get() else {
+            return;
+        };
+        let rect = canvas.get_bounding_client_rect();
+        let dpr = web_sys::window().unwrap().device_pixel_ratio();
 
-        let mouse_x = ev.client_x();
-        let mouse_y = ev.client_y();
+        let x = (ev.client_x() as f64 - rect.left()) * dpr;
+        let y = (ev.client_y() as f64 - rect.top()) * dpr;
 
         let delta = -ev.delta_y();
 
         //console::log_1(&format!("wheel delta={}", delta).into());
         handle_input(interaction::InputEvent::Wheel {
             delta,
-            x: mouse_x as f64,
-            y: mouse_y as f64,
+            x: x as f64,
+            y: y as f64,
         });
 
         // let [before_x, before_y] = cam.screen_to_world(width, height, mouse_x, mouse_y);
@@ -250,12 +269,10 @@ fn App() -> impl IntoView {
 
     view! {
         <main style="padding: 1rem;">
-            <h1>"Mandelbrot"</h1>
-
             <canvas
                 node_ref=canvas_ref
-                width="800"
-                height="600"
+                width=move || canvas_size.get().0.to_string()
+                height=move || canvas_size.get().1.to_string()
                 on:wheel=onwheel
                 on:pointerdown=onpointerdown
                 on:pointermove=onpointermove
