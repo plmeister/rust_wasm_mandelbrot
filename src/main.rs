@@ -1,4 +1,5 @@
 mod fractal;
+mod interaction;
 
 use fractal::Palette;
 use fractal::render;
@@ -13,7 +14,7 @@ use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, ImageData};
 use crate::fractal::Camera;
 use crate::fractal::RenderConfig;
 use crate::fractal::RenderQuality;
-
+use crate::interaction::Interaction;
 use wasm_bindgen_futures::spawn_local;
 
 fn main() {
@@ -40,6 +41,8 @@ fn App() -> impl IntoView {
         center_y: 0.5f64,
         scale: 10.0,
     });
+
+    let (interaction, set_interaction) = signal(Interaction::default());
     let (render_req, set_render_req) = signal(0u32);
     let (dragging, set_dragging) = signal(false);
     let (last_pos, set_last_pos) = signal((0, 0));
@@ -67,71 +70,103 @@ fn App() -> impl IntoView {
         });
     };
 
-    let onwheel = move |ev: web_sys::WheelEvent| {
-        ev.prevent_default();
-
+    let handle_input = move |ev: interaction::InputEvent| {
         let Some(canvas) = canvas_ref.get() else {
             return;
         };
 
         let canvas: HtmlCanvasElement = canvas.unchecked_into();
 
+        set_interaction.update(|interaction| {
+            set_camera.update(|cam| {
+                interaction.handle(
+                    ev,
+                    cam,
+                    canvas.width() as f64,
+                    canvas.height() as f64,
+                    &schedule_render,
+                );
+            });
+        });
+    };
+
+    let onwheel = move |ev: web_sys::WheelEvent| {
+        ev.prevent_default();
+
         let mouse_x = ev.client_x();
         let mouse_y = ev.client_y();
-        let width = canvas.width() as usize;
-        let height = canvas.height() as usize;
-
-        let cam = camera.get_untracked();
-        let [before_x, before_y] = cam.screen_to_world(width, height, mouse_x, mouse_y);
 
         let delta = -ev.delta_y();
 
-        let zoom_factor = if delta > 0.0 { 1.1 } else { 0.9 };
-        let mut zoomed_cam = cam;
-        zoomed_cam.scale *= zoom_factor;
-        let [after_x, after_y] = zoomed_cam.screen_to_world(width, height, mouse_x, mouse_y);
-
-        set_camera.update(|cam| {
-            cam.scale *= zoom_factor;
-            cam.center_x += before_x - after_x;
-            cam.center_y += before_y - after_y;
+        //console::log_1(&format!("wheel delta={}", delta).into());
+        handle_input(interaction::InputEvent::Wheel {
+            delta,
+            x: mouse_x as f64,
+            y: mouse_y as f64,
         });
 
-        schedule_render();
-    };
-    let onmousedown = move |ev: web_sys::MouseEvent| {
-        set_dragging.set(true);
-        set_last_pos.set((ev.client_x(), ev.client_y()));
-    };
-    let onmousemove = move |ev: web_sys::MouseEvent| {
-        if !dragging.get() {
-            return;
-        }
+        // let [before_x, before_y] = cam.screen_to_world(width, height, mouse_x, mouse_y);
 
-        let (lx, ly) = last_pos.get();
+        // let zoom_factor = if delta > 0.0 { 1.1 } else { 0.9 };
+        // let mut zoomed_cam = cam;
+        // zoomed_cam.scale *= zoom_factor;
+        // let [after_x, after_y] = zoomed_cam.screen_to_world(width, height, mouse_x, mouse_y);
+
+        // set_camera.update(|cam| {
+        //     cam.scale *= zoom_factor;
+        //     cam.center_x += before_x - after_x;
+        //     cam.center_y += before_y - after_y;
+        // });
+
+        // schedule_render();
+    };
+    let onpointerdown = move |ev: web_sys::PointerEvent| {
+        let mouse_x = ev.client_x();
+        let mouse_y = ev.client_y();
+
+        //console::log_1(&format!("down x={},y={}", mouse_x, mouse_y).into());
+        handle_input(interaction::InputEvent::PointerDown {
+            id: ev.pointer_id(),
+            x: mouse_x as f64,
+            y: mouse_y as f64,
+        });
+
+        // set_dragging.set(true);
+        // set_last_pos.set((ev.client_x(), ev.client_y()));
+    };
+
+    let onpointermove = move |ev: web_sys::PointerEvent| {
         let x = ev.client_x();
         let y = ev.client_y();
 
-        let dx = x - lx;
-        let dy = y - ly;
+        //console::log_1(&format!("move x={},y={}", x, y).into());
 
-        set_last_pos.set((x, y));
-
-        let cam = camera.get_untracked();
-
-        let [dx_world, dy_world] = cam.screen_delta_to_world(800, 600, dx, dy);
-
-        console::log_1(&format!("dx={dx},dy={dy}, dxw={dx_world},dyw={dy_world}").into());
-
-        set_camera.update(|c| {
-            c.center_x -= dx_world;
-            c.center_y -= dy_world;
+        handle_input(interaction::InputEvent::PointerMove {
+            id: ev.pointer_id(),
+            x: x as f64,
+            y: y as f64,
         });
+        //let [dx_world, dy_world] = cam.screen_delta_to_world(800, 600, dx, dy);
 
-        schedule_render();
+        //set_camera.update(|c| {
+        //    c.center_x -= dx_world;
+        //    c.center_y -= dy_world;
+        //});
+
+        //schedule_render();
     };
-    let onmouseup = move |_| {
-        set_dragging.set(false);
+    let onpointerup = move |ev: web_sys::PointerEvent| {
+        //console::log_1(&format!("up x={},y={}", mouse_x, mouse_y).into());
+        handle_input(interaction::InputEvent::PointerUp {
+            id: ev.pointer_id(),
+        });
+    };
+    let onpointercancel = move |ev: web_sys::PointerEvent| {
+        ev.prevent_default();
+
+        handle_input(interaction::InputEvent::PointerUp {
+            id: ev.pointer_id(),
+        });
     };
 
     Effect::new(move |_| {
@@ -222,9 +257,10 @@ fn App() -> impl IntoView {
                 width="800"
                 height="600"
                 on:wheel=onwheel
-                on:mousedown=onmousedown
-                on:mousemove=onmousemove
-                on:mouseup=onmouseup
+                on:pointerdown=onpointerdown
+                on:pointermove=onpointermove
+                on:pointerup=onpointerup
+                on:pointercancel=onpointercancel
             />
         </main>
     }

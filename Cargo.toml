@@ -17,6 +17,10 @@ features = [
   "HtmlCanvasElement",
   "CanvasRenderingContext2d",
   "ImageData",
+  "PointerEvent",
+  "PointerEventInit",
+  "Element",
+  "Event",
 ]
 
 [package.metadata.leptos]
